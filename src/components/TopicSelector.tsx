@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, Sparkles, Sliders, Volume2, VolumeX, Scale } from 'lucide-react';
+import { BookOpen, Sparkles, Sliders, Volume2, VolumeX, Scale, Settings } from 'lucide-react';
 import type { DebateConfig, Judge } from '../types/debate';
 import type { IdeaChallengePreset } from '../data/presets';
 import { PRESET_TOPICS, PRESET_JUDGES } from '../data/presets';
@@ -10,6 +10,7 @@ interface TopicSelectorProps {
   selectedJudge: Judge;
   onSelectJudge: (judge: Judge) => void;
   onSelectPresetTopic?: (preset: IdeaChallengePreset) => void;
+  onOpenJudgeModal: () => void;
   isDebateActive: boolean;
 }
 
@@ -19,6 +20,7 @@ export const TopicSelector: React.FC<TopicSelectorProps> = ({
   selectedJudge,
   onSelectJudge,
   onSelectPresetTopic,
+  onOpenJudgeModal,
   isDebateActive,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
@@ -257,12 +259,32 @@ export const TopicSelector: React.FC<TopicSelectorProps> = ({
           </div>
         </div>
 
-        {/* Presiding Judge Agent Picker */}
-        <div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '8px' }}>
-            <Scale size={14} color="#f59e0b" />
-            Presiding Judge Agent
-          </label>
+        {/* Presiding Judge Agent Picker & Configurator */}
+        <div style={{
+          padding: '14px',
+          borderRadius: 'var(--radius-md)',
+          background: 'rgba(245, 158, 11, 0.05)',
+          border: '1px solid rgba(245, 158, 11, 0.25)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', color: '#fbbf24', fontWeight: 700 }}>
+              <Scale size={15} color="#f59e0b" />
+              Presiding Tech Arbiter & Rules
+            </label>
+            <button
+              id="btn-edit-judge-attributes"
+              type="button"
+              disabled={isDebateActive}
+              onClick={onOpenJudgeModal}
+              className="btn btn-secondary btn-sm"
+              style={{ padding: '3px 8px', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '4px' }}
+              title="Edit Judge Persona, Philosophy & Rubric Weights"
+            >
+              <Settings size={12} />
+              <span>Configure Attributes</span>
+            </button>
+          </div>
+
           <div style={{ display: 'flex', gap: '6px' }}>
             {PRESET_JUDGES.map((judge) => {
               const isSelected = selectedJudge.id === judge.id;
@@ -274,9 +296,9 @@ export const TopicSelector: React.FC<TopicSelectorProps> = ({
                   onClick={() => onSelectJudge(judge)}
                   style={{
                     flex: 1,
-                    padding: '6px',
+                    padding: '8px 4px',
                     borderRadius: 'var(--radius-sm)',
-                    background: isSelected ? 'rgba(245, 158, 11, 0.2)' : 'var(--bg-surface-raised)',
+                    background: isSelected ? 'rgba(245, 158, 11, 0.25)' : 'var(--bg-surface-raised)',
                     border: isSelected ? '1px solid #f59e0b' : '1px solid var(--border-subtle)',
                     color: isSelected ? '#fcd34d' : 'var(--text-secondary)',
                     cursor: isDebateActive ? 'default' : 'pointer',
@@ -286,17 +308,46 @@ export const TopicSelector: React.FC<TopicSelectorProps> = ({
                   }}
                   title={`${judge.name}: ${judge.philosophy}`}
                 >
-                  <div style={{ fontSize: '1.2rem' }}>{judge.avatar}</div>
-                  <div style={{ fontSize: '0.68rem', fontWeight: 600, marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize: '1.25rem' }}>{judge.avatar}</div>
+                  <div style={{ fontSize: '0.7rem', fontWeight: 700, marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {judge.name.split(' ')[0]}
                   </div>
                 </button>
               );
             })}
           </div>
-          <span style={{ display: 'block', fontSize: '0.72rem', color: '#fbbf24', marginTop: '4px' }}>
-            {selectedJudge.name}: {selectedJudge.title}
-          </span>
+
+          {/* Active Judge Profile Banner */}
+          <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
+              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#fef08a' }}>
+                {selectedJudge.avatar} {selectedJudge.name}: {selectedJudge.title}
+              </span>
+              <span style={{ fontSize: '0.68rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                {selectedJudge.isCustom ? 'CUSTOM ATTRIBUTES' : 'TECH PRESET'}
+              </span>
+            </div>
+
+            <p style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '2px', lineHeight: 1.35, fontStyle: 'italic' }}>
+              "{selectedJudge.philosophy.slice(0, 140)}..."
+            </p>
+
+            {/* Rubric Weights Mini Pills */}
+            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', marginTop: '6px' }}>
+              <span style={{ fontSize: '0.65rem', padding: '1px 6px', borderRadius: '4px', background: 'rgba(56, 189, 248, 0.12)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.25)' }}>
+                Accuracy: {selectedJudge.rubricWeights.factualAccuracy}%
+              </span>
+              <span style={{ fontSize: '0.65rem', padding: '1px 6px', borderRadius: '4px', background: 'rgba(16, 185, 129, 0.12)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
+                Viability: {selectedJudge.rubricWeights.ideaViability}%
+              </span>
+              <span style={{ fontSize: '0.65rem', padding: '1px 6px', borderRadius: '4px', background: 'rgba(168, 85, 247, 0.12)', color: '#c084fc', border: '1px solid rgba(168, 85, 247, 0.25)' }}>
+                Disproof: {selectedJudge.rubricWeights.disproofEffectiveness}%
+              </span>
+              <span style={{ fontSize: '0.65rem', padding: '1px 6px', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.12)', color: '#fbbf24', border: '1px solid rgba(245, 158, 11, 0.25)' }}>
+                Resilience: {selectedJudge.rubricWeights.resilienceToDisproof}%
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </section>

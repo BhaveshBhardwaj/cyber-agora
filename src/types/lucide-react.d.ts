@@ -52,6 +52,9 @@ declare module 'lucide-react' {
   export const ChevronUp: LucideIcon;
   export const Maximize2: LucideIcon;
   export const Minimize2: LucideIcon;
+  export const Cpu: LucideIcon;
+  export const Terminal: LucideIcon;
+  export const Settings: LucideIcon;
   const icons: Record<string, LucideIcon>;
   export default icons;
 }

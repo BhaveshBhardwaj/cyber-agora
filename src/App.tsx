@@ -8,6 +8,7 @@ import { TranscriptFeed } from './components/TranscriptFeed';
 import { DebateControls } from './components/DebateControls';
 import { JudgeVerdict } from './components/JudgeVerdict';
 import { AgentModal } from './components/AgentModal';
+import { JudgeModal } from './components/JudgeModal';
 import { ApiSettingsModal } from './components/ApiSettingsModal';
 import { GuideModal } from './components/GuideModal';
 
@@ -78,8 +79,14 @@ export function App() {
   // Modals
   const [isAgentModalOpen, setIsAgentModalOpen] = useState<boolean>(false);
   const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
+  const [isJudgeModalOpen, setIsJudgeModalOpen] = useState<boolean>(false);
   const [isApiSettingsOpen, setIsApiSettingsOpen] = useState<boolean>(false);
   const [isGuideOpen, setIsGuideOpen] = useState<boolean>(false);
+
+  const handleSaveJudge = (updatedJudge: Judge) => {
+    setSelectedJudge(updatedJudge);
+    selectedJudgeRef.current = updatedJudge;
+  };
 
   // Refs for tracking execution state without stale closures
   const statusRef = useRef<DebateStatus>(status);
@@ -669,6 +676,7 @@ export function App() {
               selectedJudge={selectedJudge}
               onSelectJudge={setSelectedJudge}
               onSelectPresetTopic={handleSelectPresetTopic}
+              onOpenJudgeModal={() => setIsJudgeModalOpen(true)}
               isDebateActive={isDebateActive}
             />
 
@@ -693,6 +701,13 @@ export function App() {
         onClose={() => setIsAgentModalOpen(false)}
         onSave={handleSaveAgent}
         initialAgent={editingAgent}
+      />
+
+      <JudgeModal
+        isOpen={isJudgeModalOpen}
+        onClose={() => setIsJudgeModalOpen(false)}
+        currentJudge={selectedJudge}
+        onSaveJudge={handleSaveJudge}
       />
 
       <ApiSettingsModal

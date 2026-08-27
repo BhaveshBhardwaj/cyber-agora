@@ -38,6 +38,7 @@ export interface Judge {
   persona: string;
   philosophy: string;
   rubricWeights: JudgeRubricWeights;
+  isCustom?: boolean;
 }
 
 export interface DebateConfig {
