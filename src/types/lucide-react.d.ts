@@ -55,6 +55,7 @@ declare module 'lucide-react' {
   export const Cpu: LucideIcon;
   export const Terminal: LucideIcon;
   export const Settings: LucideIcon;
+  export const Send: LucideIcon;
   const icons: Record<string, LucideIcon>;
   export default icons;
 }

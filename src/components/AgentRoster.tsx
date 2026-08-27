@@ -1,5 +1,5 @@
-import React from 'react';
-import { Plus, UserPlus, Trash2, Edit2, Lightbulb, Database, Sparkles } from 'lucide-react';
+import React, { useState } from 'react';
+import { Plus, UserPlus, Trash2, Edit2, Lightbulb, Database, Sparkles, MessageSquare, Send, Check } from 'lucide-react';
 import type { Agent } from '../types/debate';
 import { PRESET_AGENTS } from '../data/presets';
 
@@ -12,8 +12,40 @@ interface AgentRosterProps {
   onUpdateAgentIdea: (agentId: string, idea: string) => void;
   onUpdateAgentFacts: (agentId: string, factualContext: string) => void;
   onAutoBrainstorm?: () => void;
+  onBulkConfigureAgents?: (promptText: string) => Promise<void>;
   isDebateActive: boolean;
 }
+
+const BULK_PRESET_PROMPTS = [
+  {
+    label: '⚡ 7 Clean Grid Storage Solutions',
+    prompt: `1. Molten Nitrate Salt Thermal Storage (650°C) with 85% round-trip efficiency
+2. Adiabatic Compressed Air in Deep Salt Caverns (A-CAES) under $10/kWh capital cost
+3. Prismatic Sodium-Ion (Na-Ion) Battery Arrays without cobalt or nickel
+4. Deep-Shaft Kinetic Gravity Piston (Hevi-Lift) with zero degradation over 50 years
+5. Supercritical CO2 High-Temperature Closed-Loop Geothermal Turbines
+6. Iron-Air Long-Duration Reversible Rust Cells for multi-day grid buffering
+7. Liquid Air Cryogenic Expansion (LAES) utilizing off-peak electricity`,
+  },
+  {
+    label: '🧠 6 Frontier AI Alignment Paradigms',
+    prompt: `1. Mechanistic Residual Stream Circuit Probing with Sparse Autoencoders
+2. Cryptographic Hardware Enclave Safety Monitors with Zero-Knowledge Proofs
+3. Recursive Dialectical Self-Auditing Swarms with Debater Invariants
+4. Formal Mathematical Verification of Safety Invariants in Neural Weights
+5. Latent Space Activation Steering Vectors with Monosemantic Clamping
+6. Autonomous Evolutionary Adversarial Red-Team Stress Fuzzers`,
+  },
+  {
+    label: '🚀 6 Deep Space Propulsion Systems',
+    prompt: `1. Pulsed Magnetic Induction Fusion Rockets with high specific impulse
+2. Direct Fission-Fragment Plasma Drives for continuous high-thrust acceleration
+3. Superconducting Hall-Effect Xenon Ion Thrusters for deep-space cruise
+4. Laser-Thermal Beamed Energy Sails powered by orbital laser arrays
+5. Antimatter-Catalyzed Micro-Fission Propulsion for rapid interplanetary transit
+6. Closed-Loop Nuclear Thermal Gas-Core Turbines with regenerative cooling`,
+  },
+];
 
 export const AgentRoster: React.FC<AgentRosterProps> = ({
   agents,
@@ -24,11 +56,32 @@ export const AgentRoster: React.FC<AgentRosterProps> = ({
   onUpdateAgentIdea,
   onUpdateAgentFacts,
   onAutoBrainstorm,
+  onBulkConfigureAgents,
   isDebateActive,
 }) => {
+  const [bulkPrompt, setBulkPrompt] = useState<string>('');
+  const [isProcessingBulk, setIsProcessingBulk] = useState<boolean>(false);
+  const [bulkFeedback, setBulkFeedback] = useState<string | null>(null);
+  const [showBulkPromptBox, setShowBulkPromptBox] = useState<boolean>(false);
+
   const unusedPresets = PRESET_AGENTS.filter(
     (p) => !agents.some((a) => a.id === p.id)
   );
+
+  const handleRunBulkConfigure = async () => {
+    if (!bulkPrompt.trim() || !onBulkConfigureAgents) return;
+    setIsProcessingBulk(true);
+    setBulkFeedback(null);
+    try {
+      await onBulkConfigureAgents(bulkPrompt);
+      setBulkFeedback(`Successfully auto-configured agents from your prompt!`);
+      setTimeout(() => setBulkFeedback(null), 4500);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsProcessingBulk(false);
+    }
+  };
 
   return (
     <section className="glass-panel" style={{ padding: '24px', width: '100%' }}>
@@ -64,6 +117,16 @@ export const AgentRoster: React.FC<AgentRosterProps> = ({
         {/* Action Buttons */}
         {!isDebateActive && (
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              id="btn-toggle-bulk-chat"
+              className={`btn btn-sm ${showBulkPromptBox ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => setShowBulkPromptBox(!showBulkPromptBox)}
+              title="Enter 6-7 ideas in one prompt to auto-configure agents"
+            >
+              <MessageSquare size={14} color="#38bdf8" />
+              <span>💬 One-Prompt Ingest</span>
+            </button>
+
             {onAutoBrainstorm && (
               <button
                 id="btn-auto-brainstorm"
@@ -82,11 +145,156 @@ export const AgentRoster: React.FC<AgentRosterProps> = ({
               onClick={onAddCustom}
             >
               <Plus size={16} />
-              <span>Add Idea Champion</span>
+              <span>Add Single Champion</span>
             </button>
           </div>
         )}
       </div>
+
+      {/* ONE-PROMPT BULK IDEA CHAT BOX */}
+      {!isDebateActive && (showBulkPromptBox || agents.length < 3) && (
+        <div style={{
+          marginBottom: '22px',
+          padding: '18px 20px',
+          borderRadius: 'var(--radius-md)',
+          background: 'linear-gradient(135deg, rgba(14, 20, 36, 0.95) 0%, rgba(10, 14, 24, 0.98) 100%)',
+          border: '1px solid rgba(56, 189, 248, 0.35)',
+          boxShadow: '0 10px 30px rgba(0, 0, 0, 0.5), 0 0 25px rgba(56, 189, 248, 0.15)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <div style={{
+                width: '28px',
+                height: '28px',
+                borderRadius: '8px',
+                background: 'rgba(56, 189, 248, 0.2)',
+                border: '1px solid #38bdf8',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+                <MessageSquare size={16} color="#38bdf8" />
+              </div>
+              <h3 style={{ fontSize: '1rem', fontWeight: 800, color: '#f8fafc' }}>
+                One-Prompt Multi-Idea Auto-Configurator
+              </h3>
+            </div>
+            <span style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)', color: '#38bdf8' }}>
+              ENTER 5-10 IDEAS AT ONCE
+            </span>
+          </div>
+
+          <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '10px', lineHeight: 1.4 }}>
+            Enter or paste as many ideas as you want (e.g. 6-7 ideas, numbered or freeform). The AI will instantly decompose them into distinct technical champions equipped with avatars, domain personas, and empirical briefings.
+          </p>
+
+          {/* Preset Example Chips */}
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}>
+              Try Example:
+            </span>
+            {BULK_PRESET_PROMPTS.map((sample, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setBulkPrompt(sample.prompt)}
+                className="btn btn-secondary btn-sm"
+                style={{ padding: '2px 8px', fontSize: '0.72rem', background: 'rgba(255, 255, 255, 0.04)' }}
+              >
+                {sample.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Prompt Textarea */}
+          <textarea
+            id="bulk-ideas-prompt-input"
+            rows={4}
+            value={bulkPrompt}
+            onChange={(e) => setBulkPrompt(e.target.value)}
+            placeholder="Paste 6-7 ideas, e.g.:&#10;1. Molten Nitrate Salt Storage (650°C)&#10;2. Adiabatic Compressed Air in Salt Caverns&#10;3. Prismatic Sodium-Ion Grid Battery Arrays&#10;4. Deep-Shaft Kinetic Gravity Storage Piston&#10;5. Supercritical CO2 Closed-Loop Geothermal&#10;6. Iron-Air Long-Duration Reversible Rust Cells&#10;7. Liquid Air Cryogenic Energy Storage (LAES)"
+            style={{
+              width: '100%',
+              padding: '12px 14px',
+              background: 'rgba(0, 0, 0, 0.45)',
+              border: '1px solid rgba(56, 189, 248, 0.3)',
+              borderRadius: 'var(--radius-sm)',
+              color: '#ffffff',
+              fontSize: '0.86rem',
+              fontFamily: 'var(--font-mono)',
+              resize: 'vertical',
+              lineHeight: 1.45,
+            }}
+          />
+
+          {/* Actions & Submit */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '10px', flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              {bulkPrompt.trim() ? (
+                <span style={{ color: '#38bdf8' }}>
+                  Detected ~{bulkPrompt.split(/\r?\n|(?=\b\d+[\.\)]\s+)/).filter((s) => s.trim().length > 3).length} ideas in prompt
+                </span>
+              ) : (
+                'Paste list or freeform brainstorm above'
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {bulkPrompt && (
+                <button
+                  type="button"
+                  onClick={() => setBulkPrompt('')}
+                  className="btn btn-secondary btn-sm"
+                  style={{ fontSize: '0.75rem' }}
+                >
+                  Clear
+                </button>
+              )}
+
+              <button
+                id="btn-submit-bulk-ideas"
+                type="button"
+                disabled={!bulkPrompt.trim() || isProcessingBulk}
+                onClick={handleRunBulkConfigure}
+                className="btn btn-primary btn-sm"
+                style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                {isProcessingBulk ? (
+                  <>
+                    <Sparkles size={14} className="animate-spin" />
+                    <span>Configuring Champions...</span>
+                  </>
+                ) : (
+                  <>
+                    <Send size={14} />
+                    <span>Auto-Configure All Agents</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Feedback message */}
+          {bulkFeedback && (
+            <div style={{
+              marginTop: '10px',
+              padding: '8px 12px',
+              borderRadius: '6px',
+              background: 'rgba(16, 185, 129, 0.15)',
+              border: '1px solid rgba(16, 185, 129, 0.35)',
+              color: '#34d399',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+            }}>
+              <Check size={14} />
+              <span>{bulkFeedback}</span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Quick Add Unused Presets */}
       {!isDebateActive && unusedPresets.length > 0 && (

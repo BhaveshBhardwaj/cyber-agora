@@ -26,7 +26,7 @@ import type {
 
 import type { IdeaChallengePreset } from './data/presets';
 import { PRESET_AGENTS, PRESET_JUDGES, PRESET_TOPICS } from './data/presets';
-import { generateSpeechWithLLM, generateVerdictWithLLM, generateResearchWithLLM } from './services/llmService';
+import { generateSpeechWithLLM, generateVerdictWithLLM, generateResearchWithLLM, parseBulkIdeasWithLLM } from './services/llmService';
 import { speechService } from './services/speechService';
 
 export function App() {
@@ -206,6 +206,23 @@ export function App() {
         };
       })
     );
+  };
+
+  const handleBulkConfigureAgents = async (promptText: string) => {
+    try {
+      const generated = await parseBulkIdeasWithLLM(apiSettingsRef.current, promptText);
+      if (generated && generated.length > 0) {
+        setAgents(generated);
+        agentsRef.current = generated;
+        setDossiers({});
+        dossiersRef.current = {};
+        setSpeeches([]);
+        speechesRef.current = [];
+        setVerdict(null);
+      }
+    } catch (err) {
+      console.error('Bulk configuration error:', err);
+    }
   };
 
   const handleStartResearch = async () => {
@@ -689,6 +706,7 @@ export function App() {
               onUpdateAgentIdea={handleUpdateAgentIdea}
               onUpdateAgentFacts={handleUpdateAgentFacts}
               onAutoBrainstorm={handleAutoBrainstormIdeas}
+              onBulkConfigureAgents={handleBulkConfigureAgents}
               isDebateActive={isDebateActive}
             />
           </div>

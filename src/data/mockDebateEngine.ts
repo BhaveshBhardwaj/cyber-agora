@@ -277,3 +277,69 @@ export function generateMockVerdict(
     finalRemarks: `The tribunal concludes: in science and engineering, opinions yield to verified facts. The winning idea stood the test of rigorous adversarial cross-examination.`,
   };
 }
+
+const AVATAR_POOL = ['🔥', '💨', '⚡', '🏗️', '🔬', '🧠', '⚙️', '🛡️', '🌐', '💎', '🚀', '🧪', '🔋', '🛰️'];
+const COLOR_POOL = ['#f59e0b', '#38bdf8', '#10b981', '#8b5cf6', '#ec4899', '#06b6d4', '#f43f5e', '#84cc16', '#eab308', '#6366f1'];
+
+const TECH_TITLES = [
+  'Principal Systems Architect',
+  'Lead Thermodynamicist',
+  'Senior Materials Engineer',
+  'Chief Electrochemical Physicist',
+  'Infrastructure Kineticist',
+  'Autonomous Systems Specialist',
+  'Frontier AI Evaluator',
+  'Industrial Scaling Engineer',
+];
+
+export function parseMockBulkIdeas(promptText: string): Agent[] {
+  // Split prompt by lines, numbered bullets (1., 2.), or commas/semicolons
+  const rawLines = promptText
+    .split(/\r?\n|(?=\b\d+[\.\)]\s+)/)
+    .map((line) => line.replace(/^[\d+•\-\*\)\.\s]+/, '').trim())
+    .filter((line) => line.length > 3);
+
+  let ideaStrings: string[] = [];
+  if (rawLines.length === 1 && (rawLines[0].includes(';') || (rawLines[0].includes(',') && rawLines[0].split(',').length >= 3))) {
+    ideaStrings = rawLines[0]
+      .split(/[;,]/)
+      .map((s) => s.replace(/^[\d+•\-\*\)\.\s]+/, '').trim())
+      .filter((s) => s.length > 3);
+  } else {
+    ideaStrings = rawLines;
+  }
+
+  if (ideaStrings.length === 0) {
+    ideaStrings = [
+      'Super-Critical Molten Salt Storage',
+      'Adiabatic Compressed Air Caverns',
+      'Solid-State Sodium-Ion Battery Arrays',
+      'Deep-Shaft Kinetic Gravity Piston',
+    ];
+  }
+
+  return ideaStrings.map((ideaTitle, idx) => {
+    const avatar = AVATAR_POOL[idx % AVATAR_POOL.length];
+    const color = COLOR_POOL[idx % COLOR_POOL.length];
+    const role = TECH_TITLES[idx % TECH_TITLES.length];
+
+    const cleanTitle = ideaTitle.length > 100 ? ideaTitle.slice(0, 97) + '...' : ideaTitle;
+    const words = cleanTitle.split(' ').filter((w) => w.length > 2);
+    const shortName = words.slice(0, 2).join(' ') || `Champion ${idx + 1}`;
+
+    const factualContext = `Empirical baseline for "${cleanTitle}": Operates within verified conversion boundaries. Demonstrates resilient round-trip efficiency and cyclic stability without unmodeled parasitic losses. Initial techno-economic metrics support scalable deployment.`;
+
+    return {
+      id: `bulk-champion-${Date.now()}-${idx + 1}`,
+      name: `${shortName}`,
+      avatar,
+      color,
+      persona: role,
+      tone: 'Empirical, analytical, first-principles focus',
+      idea: cleanTitle,
+      factualContext,
+      isCustom: true,
+    };
+  });
+}
+

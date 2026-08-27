@@ -11,6 +11,7 @@ import {
   generateMockSpeech,
   generateMockVerdict,
   generateMockResearch,
+  parseMockBulkIdeas,
 } from '../data/mockDebateEngine';
 
 export async function generateResearchWithLLM(
@@ -445,3 +446,110 @@ Respond strictly in JSON format:
     return generateMockVerdict(topic, agents, judge, speeches, dossiers);
   }
 }
+
+export async function parseBulkIdeasWithLLM(
+  apiSettings: ApiSettings,
+  promptText: string
+): Promise<Agent[]> {
+  if (apiSettings.provider === 'mock' || !apiSettings.apiKey?.trim()) {
+    return parseMockBulkIdeas(promptText);
+  }
+
+  const prompt = `You are a high-level technical orchestrator for an adversarial multi-agent debate arena.
+The user entered a single prompt with multiple proposed ideas/solutions:
+"${promptText}"
+
+TASK:
+Extract all distinct ideas (e.g. 5 to 10 ideas) from this prompt.
+For each idea, configure a dedicated, highly specialized technical champion agent:
+1. "name": Authoritative technical name (e.g. "Dr. Marcus Vance", "Aria Thorne", or a title-prefixed name).
+2. "avatar": A single fitting emoji (e.g. 🔥, ⚡, 💨, 🏗️, 🔬, 🧠, ⚙️, 🛡️, 🌐, 💎, 🚀, 🧪, 🔋, 🛰️).
+3. "color": Hex color string (e.g. "#f59e0b", "#38bdf8", "#10b981", "#8b5cf6", "#ec4899", "#06b6d4", "#f43f5e", "#84cc16").
+4. "persona": Technical domain expertise (e.g. "Lead Thermodynamicist", "Distributed Systems Architect").
+5. "tone": Speaking/analytical style (e.g. "Empirical first-principles, quantitative").
+6. "idea": The clean, exact technical title of the proposal.
+7. "factualContext": 2 to 3 sentences of empirical data, physical laws, conversion efficiencies, or cost targets to ground their arguments in real-world facts.
+
+Respond STRICTLY in JSON format:
+{
+  "agents": [
+    {
+      "name": "Dr. Sarah Chen",
+      "avatar": "🔥",
+      "color": "#f59e0b",
+      "persona": "Lead Thermodynamicist",
+      "tone": "Empirical first-principles, quantitative",
+      "idea": "Molten-Salt Thermal Energy Storage (650°C)",
+      "factualContext": "Molten nitrate/chloride salts store thermal energy at >600°C with 75-85% round-trip efficiency. Tested extensively in CSP plants."
+    }
+  ]
+}`;
+
+  try {
+    let rawText = '';
+    if (apiSettings.provider === 'gemini') {
+      const model = apiSettings.modelName || 'gemini-1.5-flash';
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiSettings.apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json' },
+          }),
+        }
+      );
+      if (!res.ok) throw new Error(`Gemini API error: ${res.statusText}`);
+      const data = await res.json();
+      rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    } else {
+      let endpoint = 'https://api.openai.com/v1/chat/completions';
+      let defaultModel = 'gpt-4o-mini';
+
+      if (apiSettings.provider === 'openrouter') {
+        endpoint = 'https://openrouter.ai/api/v1/chat/completions';
+        defaultModel = 'qwen/qwen3.8-27b';
+      } else if (apiSettings.provider === 'groq') {
+        endpoint = 'https://api.groq.com/openai/v1/chat/completions';
+        defaultModel = apiSettings.modelName?.includes('qwen') ? apiSettings.modelName : 'llama-3.3-70b-versatile';
+      }
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiSettings.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: apiSettings.modelName || defaultModel,
+          messages: [{ role: 'user', content: prompt }],
+          response_format: { type: 'json_object' },
+        }),
+      });
+      if (!res.ok) throw new Error(`LLM API error: ${res.statusText}`);
+      const data = await res.json();
+      rawText = data.choices?.[0]?.message?.content || '';
+    }
+
+    const parsed = JSON.parse(rawText);
+    if (parsed.agents && Array.isArray(parsed.agents) && parsed.agents.length > 0) {
+      return parsed.agents.map((a: any, idx: number) => ({
+        id: `bulk-champion-${Date.now()}-${idx + 1}`,
+        name: a.name || `Champion ${idx + 1}`,
+        avatar: a.avatar || '🔬',
+        color: a.color || '#38bdf8',
+        persona: a.persona || 'Technical Domain Specialist',
+        tone: a.tone || 'Empirical, analytical',
+        idea: a.idea || 'Technical Solution',
+        factualContext: a.factualContext || 'Rely on first-principles physics and empirical data.',
+        isCustom: true,
+      }));
+    }
+    return parseMockBulkIdeas(promptText);
+  } catch (err) {
+    console.warn('Bulk ideas LLM call failed, falling back to mock parser:', err);
+    return parseMockBulkIdeas(promptText);
+  }
+}
+
