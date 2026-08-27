@@ -445,6 +445,11 @@ export function App() {
     setCurrentAgentIndex(0);
     currentAgentIndexRef.current = 0;
     setStatus('debating');
+
+    // Smoothly scroll down so the debate floor and live transcript are in view
+    setTimeout(() => {
+      document.getElementById('arena-controls-anchor')?.scrollIntoView({ behavior: 'smooth' });
+    }, 120);
   };
 
   const handlePauseDebate = () => {
@@ -620,18 +625,20 @@ export function App() {
         />
 
         {/* HUD Controls Bar */}
-        <DebateControls
-          status={status}
-          currentSpeechIndex={speeches.length}
-          totalExpectedSpeeches={totalExpectedSpeeches}
-          onStart={handleStartDebate}
-          onPause={handlePauseDebate}
-          onResume={handleResumeDebate}
-          onStep={handleStepTurn}
-          onSkipToVerdict={handleSkipToVerdict}
-          onReset={handleResetArena}
-          canStart={agents.length >= 2}
-        />
+        <div id="arena-controls-anchor">
+          <DebateControls
+            status={status}
+            currentSpeechIndex={speeches.length}
+            totalExpectedSpeeches={totalExpectedSpeeches}
+            onStart={handleStartDebate}
+            onPause={handlePauseDebate}
+            onResume={handleResumeDebate}
+            onStep={handleStepTurn}
+            onSkipToVerdict={handleSkipToVerdict}
+            onReset={handleResetArena}
+            canStart={agents.length >= 2}
+          />
+        </div>
 
         {/* Middle Dual-Column: Transcript Feed & Arena Configurator */}
         <div

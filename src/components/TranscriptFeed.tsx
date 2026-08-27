@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Volume2, Quote, CheckCircle2, MessageSquare } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Volume2, Quote, CheckCircle2, MessageSquare, ChevronDown, ChevronUp } from 'lucide-react';
 import type { DebateSpeech, Agent } from '../types/debate';
 import { speechService } from '../services/speechService';
 
@@ -18,11 +18,50 @@ export const TranscriptFeed: React.FC<TranscriptFeedProps> = ({
   activeAgent,
   playbackSpeed,
 }) => {
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isUserScrolledUp, setIsUserScrolledUp] = useState<boolean>(false);
+  const [unseenSpeeches, setUnseenSpeeches] = useState<number>(0);
 
+  // Monitor scroll position inside the container
+  const handleContainerScroll = () => {
+    if (!containerRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
+    // User is considered at the bottom if within 120px of bottom
+    const isAtBottom = scrollHeight - scrollTop - clientHeight < 120;
+    setIsUserScrolledUp(!isAtBottom);
+    if (isAtBottom) {
+      setUnseenSpeeches(0);
+    }
+  };
+
+  // Scroll to bottom helper (ONLY scrolls the container, never the window!)
+  const scrollToBottom = (smooth: boolean = true) => {
+    if (!containerRef.current) return;
+    containerRef.current.scrollTo({
+      top: containerRef.current.scrollHeight,
+      behavior: smooth ? 'smooth' : 'auto',
+    });
+    setIsUserScrolledUp(false);
+    setUnseenSpeeches(0);
+  };
+
+  const scrollToTop = () => {
+    if (!containerRef.current) return;
+    containerRef.current.scrollTo({
+      top: 0,
+      behavior: 'smooth',
+    });
+  };
+
+  // When a new speech arrives: if user was already at the bottom, stay at the bottom; otherwise increment unseen counter
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [speeches.length, isGenerating]);
+    if (!containerRef.current) return;
+    if (!isUserScrolledUp) {
+      scrollToBottom(true);
+    } else {
+      setUnseenSpeeches((prev) => prev + 1);
+    }
+  }, [speeches.length]);
 
   const handlePlaySpeechAudio = (speech: DebateSpeech, agent: Agent) => {
     speechService.speak(speech.content, agent, playbackSpeed);
@@ -35,7 +74,7 @@ export const TranscriptFeed: React.FC<TranscriptFeedProps> = ({
         padding: '24px',
         display: 'flex',
         flexDirection: 'column',
-        height: '560px',
+        height: '780px',
         position: 'relative',
       }}
     >
@@ -47,30 +86,58 @@ export const TranscriptFeed: React.FC<TranscriptFeedProps> = ({
         paddingBottom: '14px',
         marginBottom: '16px',
         borderBottom: '1px solid var(--border-subtle)',
+        flexShrink: 0,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <MessageSquare size={18} color="#6366f1" />
           <h3 style={{ fontSize: '1.1rem' }}>Debate Hansard & Transcript</h3>
         </div>
-        <span style={{
-          fontSize: '0.75rem',
-          fontFamily: 'var(--font-mono)',
-          color: 'var(--text-secondary)',
-        }}>
-          {speeches.length} {speeches.length === 1 ? 'SPEECH RECORDED' : 'SPEECHES RECORDED'}
-        </span>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span style={{
+            fontSize: '0.75rem',
+            fontFamily: 'var(--font-mono)',
+            color: 'var(--text-secondary)',
+          }}>
+            {speeches.length} {speeches.length === 1 ? 'SPEECH RECORDED' : 'SPEECHES RECORDED'}
+          </span>
+
+          {speeches.length > 2 && (
+            <div style={{ display: 'flex', gap: '4px' }}>
+              <button
+                onClick={scrollToTop}
+                className="btn btn-secondary btn-sm"
+                style={{ padding: '3px 6px', fontSize: '0.7rem' }}
+                title="Scroll to Top"
+              >
+                <ChevronUp size={13} />
+              </button>
+              <button
+                onClick={() => scrollToBottom(true)}
+                className="btn btn-secondary btn-sm"
+                style={{ padding: '3px 6px', fontSize: '0.7rem' }}
+                title="Scroll to Bottom"
+              >
+                <ChevronDown size={13} />
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Speeches Container */}
+      {/* Speeches Scrollable Container */}
       <div
         id="transcript-scroll-container"
+        ref={containerRef}
+        onScroll={handleContainerScroll}
         style={{
           flex: 1,
           overflowY: 'auto',
           display: 'flex',
           flexDirection: 'column',
           gap: '18px',
-          paddingRight: '6px',
+          paddingRight: '8px',
+          scrollBehavior: 'smooth',
         }}
       >
         {speeches.length === 0 && !isGenerating && (
@@ -85,7 +152,7 @@ export const TranscriptFeed: React.FC<TranscriptFeedProps> = ({
               The Agora Floor is Quiet
             </h4>
             <p style={{ fontSize: '0.85rem', maxWidth: '400px', margin: '0 auto' }}>
-              Assemble your debaters, configure the motion above, and click <strong>"Start Debate"</strong> to begin round 1.
+              Review the agent dossiers above and click <strong>"Commence Debate"</strong> to start the adversarial clash.
             </p>
           </div>
         )}
@@ -274,8 +341,8 @@ export const TranscriptFeed: React.FC<TranscriptFeedProps> = ({
                         background: 'rgba(255, 255, 255, 0.04)',
                         border: '1px solid var(--border-subtle)',
                         borderRadius: '4px',
-                        padding: '2px 8px',
-                        color: 'var(--text-secondary)',
+                        padding: '2px 6px',
+                        color: '#94a3b8',
                       }}
                     >
                       <CheckCircle2 size={11} color="#10b981" />
@@ -299,15 +366,16 @@ export const TranscriptFeed: React.FC<TranscriptFeedProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '12px',
+              animation: 'pulse 2s infinite',
             }}
           >
             <div
-              className="speaking-pulse"
               style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
-                background: activeAgent.color,
+                width: '32px',
+                height: '32px',
+                borderRadius: '8px',
+                background: `${activeAgent.color}22`,
+                border: `1px solid ${activeAgent.color}`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -327,9 +395,37 @@ export const TranscriptFeed: React.FC<TranscriptFeedProps> = ({
             </div>
           </div>
         )}
-
-        <div ref={bottomRef} />
       </div>
+
+      {/* Floating Jump to Latest Button when user scrolled up */}
+      {isUserScrolledUp && (
+        <button
+          id="btn-jump-to-latest-speech"
+          onClick={() => scrollToBottom(true)}
+          style={{
+            position: 'absolute',
+            bottom: '24px',
+            right: '28px',
+            padding: '8px 16px',
+            borderRadius: '999px',
+            background: 'linear-gradient(135deg, #6366f1, #38bdf8)',
+            color: '#ffffff',
+            border: 'none',
+            boxShadow: '0 6px 20px rgba(99, 102, 241, 0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            fontSize: '0.78rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+            zIndex: 20,
+            transition: 'all 0.2s ease',
+          }}
+        >
+          <ChevronDown size={15} />
+          <span>Scroll to Latest {unseenSpeeches > 0 ? `(${unseenSpeeches} new)` : ''}</span>
+        </button>
+      )}
     </div>
   );
 };

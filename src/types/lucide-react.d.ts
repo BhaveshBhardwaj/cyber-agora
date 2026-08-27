@@ -48,6 +48,10 @@ declare module 'lucide-react' {
   export const Microscope: LucideIcon;
   export const Database: LucideIcon;
   export const XCircle: LucideIcon;
+  export const ChevronDown: LucideIcon;
+  export const ChevronUp: LucideIcon;
+  export const Maximize2: LucideIcon;
+  export const Minimize2: LucideIcon;
   const icons: Record<string, LucideIcon>;
   export default icons;
 }
