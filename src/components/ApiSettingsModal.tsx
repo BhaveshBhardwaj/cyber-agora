@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Key, Check, Info, ShieldCheck } from 'lucide-react';
 import type { ApiSettings } from '../types/debate';
+import { DEFAULT_MODELS } from '../services/llmService';
 
 interface ApiSettingsModalProps {
   isOpen: boolean;
@@ -120,7 +121,7 @@ export const ApiSettingsModal: React.FC<ApiSettingsModalProps> = ({
                 type="button"
                 onClick={() => {
                   setProvider('gemini');
-                  if (!modelName) setModelName('gemini-1.5-flash');
+                  setModelName(DEFAULT_MODELS.gemini);
                 }}
                 style={{
                   padding: '10px',
@@ -141,7 +142,7 @@ export const ApiSettingsModal: React.FC<ApiSettingsModalProps> = ({
                 type="button"
                 onClick={() => {
                   setProvider('openai');
-                  if (!modelName) setModelName('gpt-4o-mini');
+                  setModelName(DEFAULT_MODELS.openai);
                 }}
                 style={{
                   padding: '10px',
@@ -162,7 +163,7 @@ export const ApiSettingsModal: React.FC<ApiSettingsModalProps> = ({
                 type="button"
                 onClick={() => {
                   setProvider('groq');
-                  if (!modelName) setModelName('llama-3.3-70b-versatile');
+                  setModelName(DEFAULT_MODELS.groq);
                 }}
                 style={{
                   padding: '10px',
@@ -183,7 +184,7 @@ export const ApiSettingsModal: React.FC<ApiSettingsModalProps> = ({
                 type="button"
                 onClick={() => {
                   setProvider('openrouter');
-                  if (!modelName) setModelName('google/gemini-2.0-flash-exp:free');
+                  setModelName(DEFAULT_MODELS.openrouter);
                 }}
                 style={{
                   padding: '10px',
@@ -229,7 +230,7 @@ export const ApiSettingsModal: React.FC<ApiSettingsModalProps> = ({
                 />
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', color: '#34d399', marginTop: '6px' }}>
                   <ShieldCheck size={13} />
-                  <span>Stored only in your browser localStorage, never sent to external servers.</span>
+                  <span>Stored in this browser and sent only to the provider you chose.</span>
                 </div>
               </div>
 
@@ -240,7 +241,7 @@ export const ApiSettingsModal: React.FC<ApiSettingsModalProps> = ({
                 <input
                   id="input-model-name"
                   type="text"
-                  placeholder={provider === 'gemini' ? 'gemini-1.5-flash' : provider === 'groq' ? 'llama-3.3-70b-versatile' : provider === 'openai' ? 'gpt-4o-mini' : 'qwen/qwen3.8-27b'}
+                  placeholder={DEFAULT_MODELS[provider]}
                   value={modelName}
                   onChange={(e) => setModelName(e.target.value)}
                   style={{
@@ -260,7 +261,7 @@ export const ApiSettingsModal: React.FC<ApiSettingsModalProps> = ({
                   <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                     Quick Select:
                   </span>
-                  {['qwen/qwen3.8-27b', 'llama-3.3-70b-versatile', 'gemini-1.5-flash', 'gpt-4o-mini'].map((m) => (
+                  {Object.values(DEFAULT_MODELS).map((m) => (
                     <button
                       key={m}
                       type="button"

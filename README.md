@@ -25,7 +25,7 @@ Cyber-Agora is an adversarial multi-agent debate and empirical truth tribunal pl
   - Audits verified facts vs. debunked flaws and ranks all proposals from #1 to #N.
   - 1-click Markdown export of the entire fact-checking audit.
 - **Multi-Provider LLM Integration**:
-  - Supports **Groq** (`llama-3.3-70b-versatile`, `qwen/qwen3.8-27b`), **OpenRouter**, **Google Gemini**, **OpenAI**, or zero-config **Smart Simulation (Mock Engine)**.
+  - Supports **Groq** (`openai/gpt-oss-120b` by default), **OpenRouter**, **Google Gemini**, **OpenAI**, or zero-config **Smart Simulation (Mock Engine)**.
 - **Multi-Turn Dialectical Memory**: Agents maintain context across rounds, recalling past claims and directly addressing attacks directed at their idea.
 - **Web Speech API**: Real-time voice narration with pitch/rate adaptation per agent persona.
 
@@ -35,7 +35,7 @@ Cyber-Agora is an adversarial multi-agent debate and empirical truth tribunal pl
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) (v18 or higher)
+- [Node.js](https://nodejs.org/) (v22 or higher)
 - npm or yarn
 
 ### Installation
@@ -59,6 +59,9 @@ Open [http://localhost:5173](http://localhost:5173) in your browser.
 ```bash
 npm run build
 ```
+
+API keys are kept in the browser's `localStorage` and sent straight to the provider. Use a key with a spending
+limit, and don't enter one on a shared computer. The verdicts come from a language model, so check facts yourself.
 
 ---
 

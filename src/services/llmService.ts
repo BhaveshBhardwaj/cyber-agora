@@ -14,6 +14,58 @@ import {
   parseMockBulkIdeas,
 } from '../data/mockDebateEngine';
 
+export const DEFAULT_MODELS: Record<Exclude<ApiSettings['provider'], 'mock'>, string> = {
+  gemini: 'gemini-3.8-flash',
+  openai: 'gpt-4o-mini',
+  groq: 'openai/gpt-oss-120b',
+  openrouter: 'qwen/qwen3.8-27b',
+};
+
+/** These were defaults before the providers shut them down, so they can still be saved in browsers. */
+const RETIRED_MODELS = ['gemini-1.5-flash', 'llama-3.3-70b-versatile', 'google/gemini-2.0-flash-exp:free'];
+
+const CHAT_ENDPOINTS = {
+  openai: 'https://api.openai.com/v1/chat/completions',
+  groq: 'https://api.groq.com/openai/v1/chat/completions',
+  openrouter: 'https://openrouter.ai/api/v1/chat/completions',
+};
+
+/** Sends the prompt to the chosen provider and returns its answer, which should be JSON. */
+async function askForJson(prompt: string, { provider, apiKey, modelName }: ApiSettings): Promise<string> {
+  if (provider === 'mock') throw new Error('The simulation has no model to ask');
+  const model = modelName && !RETIRED_MODELS.includes(modelName) ? modelName : DEFAULT_MODELS[provider];
+
+  if (provider === 'gemini') {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey ?? '' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json' },
+        }),
+      }
+    );
+    if (!res.ok) throw new Error(`Gemini API error ${res.status}`);
+    const data = await res.json();
+    return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  }
+
+  const res = await fetch(CHAT_ENDPOINTS[provider], {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: 'user', content: prompt }],
+      response_format: { type: 'json_object' },
+    }),
+  });
+  if (!res.ok) throw new Error(`${provider} API error ${res.status}`);
+  const data = await res.json();
+  return data.choices?.[0]?.message?.content || '';
+}
+
 export async function generateResearchWithLLM(
   apiSettings: ApiSettings,
   agent: Agent,
@@ -62,51 +114,7 @@ Respond ONLY with valid JSON:
 }`;
 
   try {
-    let rawText = '';
-    if (apiSettings.provider === 'gemini') {
-      const model = apiSettings.modelName || 'gemini-1.5-flash';
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiSettings.apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json' },
-          }),
-        }
-      );
-      if (!res.ok) throw new Error(`Gemini API error: ${res.statusText}`);
-      const data = await res.json();
-      rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    } else {
-      let endpoint = 'https://api.openai.com/v1/chat/completions';
-      let defaultModel = 'gpt-4o-mini';
-
-      if (apiSettings.provider === 'openrouter') {
-        endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-        defaultModel = 'qwen/qwen3.8-27b';
-      } else if (apiSettings.provider === 'groq') {
-        endpoint = 'https://api.groq.com/openai/v1/chat/completions';
-        defaultModel = apiSettings.modelName?.includes('qwen') ? apiSettings.modelName : 'llama-3.3-70b-versatile';
-      }
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiSettings.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: apiSettings.modelName || defaultModel,
-          messages: [{ role: 'user', content: prompt }],
-          response_format: { type: 'json_object' },
-        }),
-      });
-      if (!res.ok) throw new Error(`LLM API error: ${res.statusText}`);
-      const data = await res.json();
-      rawText = data.choices?.[0]?.message?.content || '';
-    }
+    const rawText = await askForJson(prompt, apiSettings);
 
     const parsed = JSON.parse(rawText);
     return {
@@ -209,51 +217,7 @@ Respond strictly in JSON format:
 }`;
 
   try {
-    let rawText = '';
-    if (apiSettings.provider === 'gemini') {
-      const model = apiSettings.modelName || 'gemini-1.5-flash';
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiSettings.apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json' },
-          }),
-        }
-      );
-      if (!res.ok) throw new Error(`Gemini API error: ${res.statusText}`);
-      const data = await res.json();
-      rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    } else {
-      let endpoint = 'https://api.openai.com/v1/chat/completions';
-      let defaultModel = 'gpt-4o-mini';
-
-      if (apiSettings.provider === 'openrouter') {
-        endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-        defaultModel = 'qwen/qwen3.8-27b';
-      } else if (apiSettings.provider === 'groq') {
-        endpoint = 'https://api.groq.com/openai/v1/chat/completions';
-        defaultModel = apiSettings.modelName?.includes('qwen') ? apiSettings.modelName : 'llama-3.3-70b-versatile';
-      }
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiSettings.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: apiSettings.modelName || defaultModel,
-          messages: [{ role: 'user', content: prompt }],
-          response_format: { type: 'json_object' },
-        }),
-      });
-      if (!res.ok) throw new Error(`LLM API error: ${res.statusText}`);
-      const data = await res.json();
-      rawText = data.choices?.[0]?.message?.content || '';
-    }
+    const rawText = await askForJson(prompt, apiSettings);
 
     const parsed = JSON.parse(rawText);
     return {
@@ -380,51 +344,7 @@ Respond strictly in JSON format:
 }`;
 
   try {
-    let rawText = '';
-    if (apiSettings.provider === 'gemini') {
-      const model = apiSettings.modelName || 'gemini-1.5-flash';
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiSettings.apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json' },
-          }),
-        }
-      );
-      if (!res.ok) throw new Error(`Gemini API error: ${res.statusText}`);
-      const data = await res.json();
-      rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    } else {
-      let endpoint = 'https://api.openai.com/v1/chat/completions';
-      let defaultModel = 'gpt-4o-mini';
-
-      if (apiSettings.provider === 'openrouter') {
-        endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-        defaultModel = 'qwen/qwen3.8-27b';
-      } else if (apiSettings.provider === 'groq') {
-        endpoint = 'https://api.groq.com/openai/v1/chat/completions';
-        defaultModel = apiSettings.modelName?.includes('qwen') ? apiSettings.modelName : 'llama-3.3-70b-versatile';
-      }
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiSettings.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: apiSettings.modelName || defaultModel,
-          messages: [{ role: 'user', content: prompt }],
-          response_format: { type: 'json_object' },
-        }),
-      });
-      if (!res.ok) throw new Error(`LLM API error: ${res.statusText}`);
-      const data = await res.json();
-      rawText = data.choices?.[0]?.message?.content || '';
-    }
+    const rawText = await askForJson(prompt, apiSettings);
 
     const parsed = JSON.parse(rawText);
     const winnerId = parsed.winnerId || agents[0].id;
@@ -486,51 +406,7 @@ Respond STRICTLY in JSON format:
 }`;
 
   try {
-    let rawText = '';
-    if (apiSettings.provider === 'gemini') {
-      const model = apiSettings.modelName || 'gemini-1.5-flash';
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiSettings.apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { responseMimeType: 'application/json' },
-          }),
-        }
-      );
-      if (!res.ok) throw new Error(`Gemini API error: ${res.statusText}`);
-      const data = await res.json();
-      rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    } else {
-      let endpoint = 'https://api.openai.com/v1/chat/completions';
-      let defaultModel = 'gpt-4o-mini';
-
-      if (apiSettings.provider === 'openrouter') {
-        endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-        defaultModel = 'qwen/qwen3.8-27b';
-      } else if (apiSettings.provider === 'groq') {
-        endpoint = 'https://api.groq.com/openai/v1/chat/completions';
-        defaultModel = apiSettings.modelName?.includes('qwen') ? apiSettings.modelName : 'llama-3.3-70b-versatile';
-      }
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiSettings.apiKey}`,
-        },
-        body: JSON.stringify({
-          model: apiSettings.modelName || defaultModel,
-          messages: [{ role: 'user', content: prompt }],
-          response_format: { type: 'json_object' },
-        }),
-      });
-      if (!res.ok) throw new Error(`LLM API error: ${res.statusText}`);
-      const data = await res.json();
-      rawText = data.choices?.[0]?.message?.content || '';
-    }
+    const rawText = await askForJson(prompt, apiSettings);
 
     const parsed = JSON.parse(rawText);
     if (parsed.agents && Array.isArray(parsed.agents) && parsed.agents.length > 0) {
